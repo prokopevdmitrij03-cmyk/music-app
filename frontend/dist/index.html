@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Music Generator</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: sans-serif; background: #0f0f0f; color: #fff; min-height: 100vh; display: flex; align-items: center; justify-content: center; }
+    .page { display: none; width: 100%; max-width: 640px; padding: 2rem; }
+    .page.active { display: block; }
+    .lang-switcher { position: fixed; top: 1rem; right: 1rem; display: flex; gap: 0.5rem; z-index: 100; }
+    .lang-btn { padding: 0.3rem 0.7rem; border-radius: 6px; border: 1px solid #333; background: #1a1a1a; color: #aaa; font-size: 0.85rem; cursor: pointer; }
+    .lang-btn.active { background: #6c47ff; color: #fff; border-color: #6c47ff; }
+    .welcome { text-align: center; padding: 3rem 2rem; }
+    .welcome .logo { font-size: 4rem; margin-bottom: 1rem; }
+    .welcome h1 { font-size: 2rem; margin-bottom: 1rem; }
+    .welcome .subtitle { color: #aaa; margin-bottom: 0.5rem; font-size: 1rem; }
+    .welcome .powered { color: #6c47ff; font-size: 0.9rem; margin-bottom: 2rem; }
+    .features { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 2rem; text-align: left; }
+    .feature { background: #1a1a1a; border-radius: 10px; padding: 1rem; }
+    .feature .icon { font-size: 1.5rem; margin-bottom: 0.5rem; }
+    .feature h3 { font-size: 0.95rem; margin-bottom: 0.3rem; }
+    .feature p { font-size: 0.8rem; color: #aaa; }
+    .auth-header { text-align: center; margin-bottom: 2rem; }
+    .auth-header h1 { font-size: 1.8rem; }
+    .auth-header p { color: #aaa; font-size: 0.9rem; margin-top: 0.5rem; }
+    .field { margin-bottom: 1.2rem; }
+    .field label { display: block; font-size: 0.85rem; color: #aaa; margin-bottom: 0.4rem; }
+    .field .hint { font-size: 0.75rem; color: #555; margin-top: 0.3rem; }
+    input, select, textarea { width: 100%; padding: 0.75rem; border-radius: 8px; border: 1px solid #333; background: #1a1a1a; color: #fff; font-size: 1rem; }
+    textarea { resize: vertical; min-height: 80px; }
+    input:focus, select:focus, textarea:focus { outline: none; border-color: #6c47ff; }
+    button { width: 100%; padding: 0.75rem; border-radius: 8px; border: none; background: #6c47ff; color: #fff; font-size: 1rem; cursor: pointer; margin-bottom: 0.75rem; transition: opacity 0.2s; }
+    button:hover { opacity: 0.9; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    button.secondary { background: #1a1a1a; border: 1px solid #333; }
+    .credits-bar { background: #1a1a1a; border-radius: 8px; padding: 1rem; margin-bottom: 1.5rem; display: flex; justify-content: space-between; align-items: center; }
+    .credits-bar span { color: #aaa; font-size: 0.9rem; }
+    .credits-bar strong { color: #6c47ff; font-size: 1.2rem; }
+    .status-bar { background: #1a1a1a; border-radius: 8px; padding: 1rem; margin-top: 1rem; text-align: center; display: none; color: #aaa; }
+    .dots { animation: blink 1.2s infinite; }
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.3} }
+    .player { margin-top: 1.5rem; background: #1a1a1a; border-radius: 12px; padding: 1.5rem; display: none; }
+    .player p { margin-bottom: 0.5rem; color: #aaa; font-size: 0.9rem; }
+    audio { width: 100%; margin-top: 0.5rem; }
+    .history { margin-top: 2rem; }
+    .history h3 { font-size: 1rem; color: #aaa; margin-bottom: 1rem; }
+    .track { background: #1a1a1a; border-radius: 8px; padding: 1rem; margin-bottom: 0.75rem; }
+    .track p { font-size: 0.8rem; color: #666; margin-bottom: 0.5rem; }
+    .error { color: #ff4444; margin-top: 0.5rem; font-size: 0.9rem; }
+    .top-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; }
+    .top-bar h2 { font-size: 1.3rem; }
+    .top-bar-actions { display: flex; gap: 0.75rem; }
+    .top-bar-actions span { color: #aaa; font-size: 0.85rem; cursor: pointer; }
+    .top-bar-actions span:hover { color: #fff; }
+    .packages { display: grid; gap: 1rem; margin-top: 1rem; }
+    .package { background: #1a1a1a; border-radius: 12px; padding: 1.5rem; text-align: center; border: 1px solid #333; }
+    .package h3 { font-size: 1.1rem; margin-bottom: 0.5rem; }
+    .package .price { font-size: 1.8rem; color: #6c47ff; font-weight: bold; margin-bottom: 0.5rem; }
+    .package .per { font-size: 0.8rem; color: #aaa; margin-bottom: 1rem; }
+    .package button { margin: 0; }
+    .instruction { background: #1a1a1a; border-radius: 10px; padding: 1.2rem; margin-bottom: 1.5rem; }
+    .instruction h3 { font-size: 0.95rem; margin-bottom: 0.75rem; color: #6c47ff; }
+    .instruction ol { padding-left: 1.2rem; }
+    .instruction li { font-size: 0.85rem; color: #aaa; margin-bottom: 0.4rem; }
+    .badge { display: inline-block; background: #6c47ff22; color: #6c47ff; border: 1px solid #6c47ff44; border-radius: 4px; padding: 0.1rem 0.5rem; font-size: 0.75rem; margin-left: 0.5rem; }
+  </style>
+</head>
+<body>
+
+<div class="lang-switcher">
+  <button class="lang-btn active" onclick="setLang('ru')">RU</button>
+  <button class="lang-btn" onclick="setLang('en')">EN</button>
+</div>
+
+<!-- Welcome -->
+<div class="page active" id="page-welcome">
+  <div class="welcome">
+    <div class="logo">🎵</div>
+    <h1 id="w-title">AI Генератор Музыки</h1>
+    <p class="subtitle" id="w-subtitle">Создавай уникальные треки с помощью искусственного интеллекта</p>
+    <p class="powered">Powered by Suno v5.5</p>
+    <div class="features">
+      <div class="feature"><div class="icon">🎸</div><h3 id="f1-title">Любой жанр</h3><p id="f1-desc">Lofi, Rock, Jazz, Electronic и другие</p></div>
+      <div class="feature"><div class="icon">✍️</div><h3 id="f2-title">Свой текст</h3><p id="f2-desc">Добавь слова песни или оставь пустым</p></div>
+      <div class="feature"><div class="icon">⚡</div><h3 id="f3-title">Быстро</h3><p id="f3-desc">Результат за 1-2 минуты</p></div>
+      <div class="feature"><div class="icon">🆓</div><h3 id="f4-title">Бесплатно</h3><p id="f4-desc">1 генерация бесплатно при регистрации</p></div>
+    </div>
+    <button id="w-btn" onclick="showPage('page-auth')">Начать →</button>
+  </div>
+</div>
+
+<!-- Auth -->
+<div class="page" id="page-auth">
+  <div class="auth-header">
+    <h1>🎵 AI Music</h1>
+    <p id="auth-subtitle">Войди или зарегистрируйся чтобы начать</p>
+  </div>
+  <div class="field"><label id="label-email">Email</label><input type="email" id="auth-email" placeholder="your@email.com"></div>
+  <div class="field"><label id="label-password">Пароль</label><input type="password" id="auth-password" placeholder="••••••••"></div>
+  <button id="btn-login" onclick="login()">Войти</button>
+  <button id="btn-register" class="secondary" onclick="register()">Зарегистрироваться</button>
+  <p class="error" id="auth-error"></p>
+</div>
+
+<!-- Main -->
+<div class="page" id="page-main">
+  <div class="top-bar">
+    <h2>🎵 AI Music <span class="badge">Suno v5.5</span></h2>
+    <div class="top-bar-actions">
+      <span onclick="showPage('page-instruction')">📖</span>
+      <span onclick="showPackages()">💎 <span id="nav-buy">Купить</span></span>
+      <span id="nav-logout" onclick="logout()">Выйти</span>
+    </div>
+  </div>
+  <div class="credits-bar">
+    <span id="credits-label">Осталось генераций:</span>
+    <strong id="credits-count">0</strong>
+  </div>
+  <div class="field">
+    <label id="label-prompt">🎼 Название / описание стиля</label>
+    <input type="text" id="prompt" placeholder="garage rock, sad piano, epic orchestral...">
+    <div class="hint" id="hint-prompt">Опиши стиль или название трека. Это основной промпт для генерации.</div>
+  </div>
+  <div class="field">
+    <label id="label-genre">🎸 Жанр</label>
+    <select id="genre">
+      <option value="lofi">Lofi</option>
+      <option value="electronic">Electronic</option>
+      <option value="classical">Classical</option>
+      <option value="jazz">Jazz</option>
+      <option value="ambient">Ambient</option>
+      <option value="rock">Rock</option>
+      <option value="pop">Pop</option>
+      <option value="hip-hop">Hip-Hop</option>
+      <option value="metal">Metal</option>
+      <option value="folk">Folk</option>
+    </select>
+    <div class="hint" id="hint-genre">Выбери основной жанр музыки.</div>
+  </div>
+  <div class="field">
+    <label id="label-lyrics">✍️ Текст песни</label>
+    <textarea id="lyrics" placeholder="Verse 1:&#10;Hello world..."></textarea>
+    <div class="hint" id="hint-lyrics">Необязательно. Если оставить пустым — AI сам придумает текст.</div>
+  </div>
+  <div class="field">
+    <label id="label-duration">⏱ Длительность (сек)</label>
+    <input type="number" id="duration" value="20" min="5" max="20">
+    <div class="hint" id="hint-duration">Бесплатно до 20 секунд. Больше — с платным пакетом.</div>
+  </div>
+  <button id="generateBtn" onclick="generate()">🎵 Сгенерировать</button>
+  <p class="error" id="generate-error"></p>
+  <div class="status-bar" id="status-bar">⏳ <span id="status-text">Генерирую музыку</span><span class="dots">...</span></div>
+  <div class="player" id="player">
+    <p id="player-ready">✅ Готово! Твой трек:</p>
+    <audio id="audio" controls></audio>
+  </div>
+  <div class="history">
+    <h3 id="history-title">История треков</h3>
+    <div id="history"></div>
+  </div>
+</div>
+
+<!-- Instruction -->
+<div class="page" id="page-instruction">
+  <div class="top-bar">
+    <h2 id="instr-title">📖 Инструкция</h2>
+    <div class="top-bar-actions"><span id="instr-back" onclick="showPage('page-main')">← Назад</span></div>
+  </div>
+  <div class="instruction">
+    <h3 id="instr-h1">Как создать трек:</h3>
+    <ol id="instr-steps">
+      <li>Введи <b>название или стиль</b> — например "sad lofi piano" или "epic metal"</li>
+      <li>Выбери <b>жанр</b> из списка</li>
+      <li>Добавь <b>текст песни</b> если хочешь (необязательно)</li>
+      <li>Укажи <b>длительность</b> в секундах (до 20 бесплатно)</li>
+      <li>Нажми <b>Сгенерировать</b> и жди 1-2 минуты</li>
+    </ol>
+  </div>
+  <div class="instruction">
+    <h3 id="instr-h2">Советы:</h3>
+    <ol id="instr-tips">
+      <li>Пиши промпт на <b>английском</b> — лучший результат</li>
+      <li>Используй прилагательные: "dark", "upbeat", "emotional"</li>
+      <li>Можно указать инструменты: "with piano and violin"</li>
+      <li>Текст песни лучше писать на английском</li>
+    </ol>
+  </div>
+  <div class="instruction">
+    <h3 id="instr-h3">Кредиты:</h3>
+    <ol id="instr-credits">
+      <li>При регистрации — <b>1 бесплатная</b> генерация</li>
+      <li>Купить кредиты можно в разделе 💎</li>
+      <li>1 кредит = 1 трек</li>
+    </ol>
+  </div>
+</div>
+
+<!-- Packages -->
+<div class="page" id="page-packages">
+  <div class="top-bar">
+    <h2 id="pkg-title">💎 Купить кредиты</h2>
+    <div class="top-bar-actions"><span id="pkg-back" onclick="showPage('page-main')">← Назад</span></div>
+  </div>
+  <p style="color:#aaa;font-size:0.9rem;margin-bottom:1.5rem" id="pkg-desc">Каждый кредит = 1 генерация трека</p>
+  <div class="packages" id="packages-list"></div>
+</div>
+
+<script>
+let token = localStorage.getItem('token');
+let lang = localStorage.getItem('lang') || 'ru';
+let pollInterval = null;
+let pollErrors = 0;
+const MAX_POLL_ERRORS = 3;
+const MAX_POLL_TIME = 3 * 60 * 1000;
+
+const tr = {
+  ru: {
+    'w-title':'AI Генератор Музыки','w-subtitle':'Создавай уникальные треки с помощью искусственного интеллекта','w-btn':'Начать →',
+    'f1-title':'Любой жанр','f1-desc':'Lofi, Rock, Jazz, Electronic и другие',
+    'f2-title':'Свой текст','f2-desc':'Добавь слова песни или оставь пустым',
+    'f3-title':'Быстро','f3-desc':'Результат за 1-2 минуты',
+    'f4-title':'Бесплатно','f4-desc':'1 генерация бесплатно при регистрации',
+    'auth-subtitle':'Войди или зарегистрируйся чтобы начать',
+    'label-email':'Email','label-password':'Пароль',
+    'btn-login':'Войти','btn-register':'Зарегистрироваться',
+    'label-prompt':'🎼 Название / описание стиля',
+    'hint-prompt':'Опиши стиль или название трека. Это основной промпт для генерации.',
+    'label-genre':'🎸 Жанр','hint-genre':'Выбери основной жанр музыки.',
+    'label-lyrics':'✍️ Текст песни',
+    'hint-lyrics':'Необязательно. Если оставить пустым — AI сам придумает текст.',
+    'label-duration':'⏱ Длительность (сек)',
+    'hint-duration':'Бесплатно до 20 секунд. Больше — с платным пакетом.',
+    'credits-label':'Осталось генераций:','nav-buy':'Купить','nav-logout':'Выйти',
+    'status-text':'Генерирую музыку','player-ready':'✅ Готово! Твой трек:',
+    'history-title':'История треков','instr-title':'📖 Инструкция','instr-back':'← Назад',
+    'instr-h1':'Как создать трек:',
+    'instr-h2':'Советы:','instr-h3':'Кредиты:',
+    'pkg-title':'💎 Купить кредиты','pkg-back':'← Назад','pkg-desc':'Каждый кредит = 1 генерация трека',
+    'generateBtn':'🎵 Сгенерировать','generating':'Генерирую...','sending':'Отправляю запрос...',
+    'conn-error':'Ошибка соединения','processing':'Генерируется...','no-tracks':'Ещё нет треков',
+    'buy-btn':'Купить','per-gen':'за генерацию','coming-soon':'Оплата будет подключена скоро!'
+  },
+  en: {
+    'w-title':'AI Music Generator','w-subtitle':'Create unique tracks with artificial intelligence','w-btn':'Get Started →',
+    'f1-title':'Any genre','f1-desc':'Lofi, Rock, Jazz, Electronic and more',
+    'f2-title':'Custom lyrics','f2-desc':'Add your own lyrics or leave empty',
+    'f3-title':'Fast','f3-desc':'Result in 1-2 minutes',
+    'f4-title':'Free','f4-desc':'1 free generation on signup',
+    'auth-subtitle':'Sign in or create an account to start',
+    'label-email':'Email','label-password':'Password',
+    'btn-login':'Sign In','btn-register':'Create Account',
+    'label-prompt':'🎼 Title / style description',
+    'hint-prompt':'Describe the style or title of the track. This is the main prompt for generation.',
+    'label-genre':'🎸 Genre','hint-genre':'Choose the main music genre.',
+    'label-lyrics':'✍️ Song lyrics',
+    'hint-lyrics':'Optional. If left empty — AI will write the lyrics itself.',
+    'label-duration':'⏱ Duration (sec)',
+    'hint-duration':'Free up to 20 seconds. More — with a paid package.',
+    'credits-label':'Generations left:','nav-buy':'Buy','nav-logout':'Logout',
+    'status-text':'Generating music','player-ready':'✅ Done! Your track:',
+    'history-title':'Track history','instr-title':'📖 Instructions','instr-back':'← Back',
+    'instr-h1':'How to create a track:',
+    'instr-h2':'Tips:','instr-h3':'Credits:',
+    'pkg-title':'💎 Buy Credits','pkg-back':'← Back','pkg-desc':'Each credit = 1 track generation',
+    'generateBtn':'🎵 Generate','generating':'Generating...','sending':'Sending request...',
+    'conn-error':'Connection error','processing':'Generating...','no-tracks':'No tracks yet',
+    'buy-btn':'Buy','per-gen':'per generation','coming-soon':'Payment coming soon!'
+  }
+};
+
+const instrSteps = {
+  ru: '<li>Введи <b>название или стиль</b> — например "sad lofi piano" или "epic metal"</li><li>Выбери <b>жанр</b> из списка</li><li>Добавь <b>текст песни</b> если хочешь (необязательно)</li><li>Укажи <b>длительность</b> в секундах (до 20 бесплатно)</li><li>Нажми <b>Сгенерировать</b> и жди 1-2 минуты</li>',
+  en: '<li>Enter a <b>title or style</b> — e.g. "sad lofi piano" or "epic metal"</li><li>Choose a <b>genre</b> from the list</li><li>Add <b>lyrics</b> if you want (optional)</li><li>Set the <b>duration</b> in seconds (up to 20 free)</li><li>Click <b>Generate</b> and wait 1-2 minutes</li>'
+};
+const instrTips = {
+  ru: '<li>Пиши промпт на <b>английском</b> — лучший результат</li><li>Используй прилагательные: "dark", "upbeat", "emotional"</li><li>Можно указать инструменты: "with piano and violin"</li><li>Текст песни лучше писать на английском</li>',
+  en: '<li>Write the prompt in <b>English</b> — best results</li><li>Use adjectives: "dark", "upbeat", "emotional"</li><li>Mention instruments: "with piano and violin"</li><li>Lyrics work best in English</li>'
+};
+const instrCredits = {
+  ru: '<li>При регистрации — <b>1 бесплатная</b> генерация</li><li>Купить кредиты можно в разделе 💎</li><li>1 кредит = 1 трек</li>',
+  en: '<li>On signup — <b>1 free</b> generation</li><li>Buy credits in the 💎 section</li><li>1 credit = 1 track</li>'
+};
+
+function setLang(l) {
+  lang = l;
+  localStorage.setItem('lang', l);
+  document.querySelectorAll('.lang-btn').forEach(b => b.classList.toggle('active', b.textContent === l.toUpperCase()));
+  const t = tr[l];
+  for (const [id, val] of Object.entries(t)) {
+    const el = document.getElementById(id);
+    if (el && el.tagName !== 'INPUT' && el.tagName !== 'TEXTAREA' && el.tagName !== 'SELECT') {
+      el.textContent = val;
+    }
+  }
+  document.getElementById('instr-steps').innerHTML = instrSteps[l];
+  document.getElementById('instr-tips').innerHTML = instrTips[l];
+  document.getElementById('instr-credits').innerHTML = instrCredits[l];
+}
+
+function showPage(id) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function logout() { localStorage.removeItem('token'); token = null; showPage('page-auth'); }
+function showPackages() { loadPackages(); showPage('page-packages'); }
+
+async function register() {
+  const email = document.getElementById('auth-email').value;
+  const password = document.getElementById('auth-password').value;
+  const error = document.getElementById('auth-error');
+  error.textContent = '';
+  try {
+    const res = await fetch('/api/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password }) });
+    const data = await res.json();
+    if (data.error) return error.textContent = data.error;
+    token = data.token; localStorage.setItem('token', token);
+    document.getElementById('credits-count').textContent = data.user.credits;
+    showPage('page-main'); loadHistory();
+  } catch { error.textContent = tr[lang]['conn-error']; }
+}
+
+async function login() {
+  const email = document.getElementById('auth-email').value;
+  const password = document.getElementById('auth-password').value;
+  const error = document.getElementById('auth-error');
+  error.textContent = '';
+  try {
+    const res = await fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password }) });
+    const data = await res.json();
+    if (data.error) return error.textContent = data.error;
+    token = data.token; localStorage.setItem('token', token);
+    document.getElementById('credits-count').textContent = data.user.credits;
+    showPage('page-main'); loadHistory();
+  } catch { error.textContent = tr[lang]['conn-error']; }
+}
+
+async function generate() {
+  const btn = document.getElementById('generateBtn');
+  const error = document.getElementById('generate-error');
+  const statusBar = document.getElementById('status-bar');
+  error.textContent = '';
+  btn.disabled = true;
+  btn.textContent = tr[lang]['sending'];
+  statusBar.style.display = 'none';
+  document.getElementById('player').style.display = 'none';
+  try {
+    const res = await fetch('/api/generate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+      body: JSON.stringify({
+        prompt: document.getElementById('prompt').value,
+        genre: document.getElementById('genre').value,
+        lyrics: document.getElementById('lyrics').value,
+        duration: parseInt(document.getElementById('duration').value),
+      }),
+    });
+    const data = await res.json();
+    if (data.error) { error.textContent = data.error; btn.disabled = false; btn.textContent = tr[lang]['generateBtn']; return; }
+    document.getElementById('credits-count').textContent = data.credits_left;
+    document.getElementById('status-text').textContent = tr[lang]['status-text'];
+    statusBar.style.display = 'block';
+    btn.textContent = tr[lang]['generating'];
+    startPolling(data.request_id);
+  } catch { error.textContent = tr[lang]['conn-error']; btn.disabled = false; btn.textContent = tr[lang]['generateBtn']; }
+}
+
+function startPolling(requestId) {
+  if (pollInterval) clearInterval(pollInterval);
+  pollErrors = 0;
+  const startTime = Date.now();
+  pollInterval = setInterval(async () => {
+    if (Date.now() - startTime > MAX_POLL_TIME) {
+      clearInterval(pollInterval);
+      document.getElementById('status-bar').style.display = 'none';
+      document.getElementById('generate-error').textContent = tr[lang]['timeout-error'] || 'Превышено время ожидания. Попробуй ещё раз.';
+      document.getElementById('generateBtn').disabled = false;
+      document.getElementById('generateBtn').textContent = tr[lang]['generateBtn'];
+      return;
+    }
+    try {
+      const res = await fetch('/api/status/' + requestId, { headers: { 'Authorization': 'Bearer ' + token } });
+      const data = await res.json();
+      if (data.status === 'success' && data.audio_url) {
+        clearInterval(pollInterval);
+        document.getElementById('status-bar').style.display = 'none';
+        document.getElementById('player-ready').textContent = tr[lang]['player-ready'];
+        document.getElementById('audio').src = data.audio_url;
+        document.getElementById('player').style.display = 'block';
+        document.getElementById('generateBtn').disabled = false;
+        document.getElementById('generateBtn').textContent = tr[lang]['generateBtn'];
+        loadHistory();
+      } else if (data.status === 'error') {
+        pollErrors++;
+        if (pollErrors >= MAX_POLL_ERRORS) {
+          clearInterval(pollInterval);
+          document.getElementById('status-bar').style.display = 'none';
+          document.getElementById('generate-error').textContent = tr[lang]['gen-error'] || 'Ошибка генерации. Попробуй ещё раз.';
+          document.getElementById('generateBtn').disabled = false;
+          document.getElementById('generateBtn').textContent = tr[lang]['generateBtn'];
+        }
+      }
+    } catch {}
+  }, 5000);
+}
+
+async function loadHistory() {
+  try {
+    const res = await fetch('/api/history', { headers: { 'Authorization': 'Bearer ' + token } });
+    const tracks = await res.json();
+    const container = document.getElementById('history');
+    if (!tracks.length) { container.innerHTML = '<p style="color:#555;font-size:0.9rem">' + tr[lang]['no-tracks'] + '</p>'; return; }
+    container.innerHTML = tracks.map(t => `
+      <div class="track">
+        <p>${t.prompt} · ${t.genre} · ${t.duration}s · ${new Date(t.created_at).toLocaleString()}</p>
+        ${t.audio_url ? '<audio controls src="' + t.audio_url + '" style="width:100%"></audio>' : t.status === 'error' ? '<p style="color:#ff4444">❌ Ошибка генерации</p>' : '<p style="color:#555">⏳ ' + tr[lang]['processing'] + '</p>'}
+      </div>
+    `).join('');
+  } catch {}
+}
+
+async function loadPackages() {
+  const res = await fetch('/api/packages');
+  const packages = await res.json();
+  document.getElementById('packages-list').innerHTML = packages.map(p => `
+    <div class="package">
+      <h3>${p.name}</h3>
+      <div class="price">${p.amount} ₽</div>
+      <div class="per">${Math.round(p.amount/p.credits)} ₽ ${tr[lang]['per-gen']}</div>
+      <button onclick="alert('${tr[lang]['coming-soon']}')">${tr[lang]['buy-btn']}</button>
+    </div>
+  `).join('');
+}
+
+setLang(lang);
+if (token) {
+  fetch('/api/profile', { headers: { 'Authorization': 'Bearer ' + token } })
+    .then(r => r.json()).then(data => {
+      if (data.id) { document.getElementById('credits-count').textContent = data.credits; showPage('page-main'); loadHistory(); }
+      else logout();
+    }).catch(() => logout());
+}
+</script>
+</body>
+</html>
